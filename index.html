@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Proyecto ADN — Adam OS System 3D</title>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #08080c;
+      --surface: #0d0d14;
+      --surface2: #14141e;
+      --border: #1e1e2a;
+      --text: #e4e4ed;
+      --text-muted: #6b6b80;
+      --accent: #6366f1;
+      --accent-dim: rgba(99,102,241,0.15);
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --gray: #4a4a5a;
+      --panel-w: 320px;
+    }
+
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* ── Layout ──────────────────────────────────── */
+    #app {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    #canvas-container {
+      flex: 1;
+      height: 100vh;
+      position: relative;
+      background: var(--bg);
+    }
+
+    #canvas-container canvas {
+      display: block;
+    }
+
+    /* ── Panel Lateral ────────────────────────────── */
+    #panel {
+      width: var(--panel-w);
+      min-width: var(--panel-w);
+      height: 100vh;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    #panel::-webkit-scrollbar { width: 4px; }
+    #panel::-webkit-scrollbar-track { background: transparent; }
+    #panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-logo {
+      width: 32px; height: 32px;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 600;
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .panel-title h2 {
+      font-size: 13px; font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .panel-title p {
+      font-size: 10px; color: var(--text-muted);
+    }
+
+    /* Card */
+    .card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      transition: opacity 0.3s ease, background 0.3s ease;
+    }
+
+    .card-label {
+      font-size: 10px; font-weight: 600; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 0;
+      font-size: 12px;
+    }
+    .status-row .label { color: var(--text-muted); }
+    .status-row .value { font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+
+    .dot {
+      display: inline-block;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .dot.green { background: var(--green); box-shadow: 0 0 4px var(--green); }
+    .dot.amber { background: var(--amber); box-shadow: 0 0 4px var(--amber); }
+    .dot.red { background: var(--red); box-shadow: 0 0 4px var(--red); }
+    .dot.gray { background: var(--gray); }
+
+    .health-bar {
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      margin-top: 4px;
+      overflow: hidden;
+    }
+    .health-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.5s ease, background 0.5s ease;
+    }
+
+    /* Process list */
+    .proc-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 0;
+      font-size: 11px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .proc-item:last-child { border-bottom: none; }
+    .proc-name { color: var(--text); }
+    .proc-freq { color: var(--text-muted); font-size: 10px; }
+
+    /* Factory cards */
+    .factory-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 500;
+    }
+    .factory-badge.active { background: rgba(34,197,94,0.15); color: var(--green); }
+
+    /* Events feed */
+    .event-item {
+      font-size: 10px;
+      color: var(--text-muted);
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      line-height: 1.4;
+    }
+    .event-item:last-child { border-bottom: none; }
+
+    /* Alert banner */
+    .alert-banner {
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 11px;
+      color: var(--red);
+    }
+    .alert-banner.amber { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3); color: var(--amber); }
+
+    /* Status indicator in 3D labels */
+    .label-3d {
+      pointer-events: none;
+      user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+      text-align: center;
+    }
+    .label-3d .name {
+      font-size: 12px;
+      font-weight: 500;
+      color: #e4e4ed;
+      text-shadow: 0 0 10px rgba(0,0,0,0.8), 0 0 20px rgba(0,0,0,0.8);
+      letter-spacing: -0.01em;
+    }
+    .label-3d .sub {
+      font-size: 9px;
+      color: rgba(255,255,255,0.4);
+      text-shadow: 0 0 8px rgba(0,0,0,0.8);
+    }
+
+    /* Pulso indicator */
+    .pulso-container {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 0;
+    }
+    .pulso-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+    }
+    .pulso-dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse-dot 2s ease-in-out infinite; }
+    .pulso-dot.amber { background: var(--amber); box-shadow: 0 0 6px var(--amber); animation: pulse-dot 2s ease-in-out infinite; }
+    .pulso-dot.red { background: var(--red); box-shadow: 0 0 6px var(--red); animation: pulse-dot 1s ease-in-out infinite; }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+
+    .pulso-text {
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text-muted);
+    }
+
+    /* Version badge */
+    .version {
+      font-size: 9px;
+      color: var(--text-muted);
+      text-align: center;
+      margin-top: auto;
+      padding-top: 8px;
+      opacity: 0.5;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 3D Canvas -->
+    <div id="canvas-container"></div>
+
+    <!-- Panel Lateral -->
+    <div id="panel">
+      <div class="panel-header">
+        <div class="panel-logo">A</div>
+        <div class="panel-title">
+          <h2>🧬 Proyecto ADN</h2>
+          <p id="panel-timestamp">conectando...</p>
+        </div>
+      </div>
+
+      <!-- ⚡ Pulso General -->
+      <div class="card" id="card-pulso">
+        <div class="card-label">⚡ Pulso General</div>
+        <div class="pulso-container">
+          <div class="pulso-dot green" id="pulso-dot"></div>
+          <span class="pulso-text" id="pulso-text">Cargando...</span>
+        </div>
+        <div class="status-row">
+          <span class="label">Salud</span>
+          <span class="value" id="stat-health">—</span>
+        </div>
+        <div class="health-bar">
+          <div class="health-bar-fill" id="health-bar" style="width:0%;background:var(--green)"></div>
+        </div>
+        <div class="status-row" style="margin-top:4px">
+          <span class="label">Modo</span>
+          <span class="value" id="stat-mode">—</span>
+        </div>
+        <div class="status-row">
+          <span class="label">Tareas activas</span>
+          <span class="value" id="stat-tasks">—</span>
+        </div>
+        <div class="status-row">
+          <span class="label">Amenazas</span>
+          <span class="value" id="stat-threats">—</span>
+        </div>
+      </div>
+
+      <!-- 🚨 Alertas -->
+      <div id="alert-container"></div>
+
+      <!-- ⚙️ Procesos Activos -->
+      <div class="card">
+        <div class="card-label">⚙️ Procesos</div>
+        <div id="process-list"></div>
+      </div>
+
+      <!-- 🏭 Fábricas -->
+      <div class="card">
+        <div class="card-label">🏭 Fábricas</div>
+        <div id="factory-list"></div>
+      </div>
+
+      <!-- 📡 Últimos Eventos -->
+      <div class="card">
+        <div class="card-label">📡 Eventos</div>
+        <div id="events-feed">
+          <span style="font-size:10px;color:var(--text-muted)">Esperando datos...</span>
+        </div>
+      </div>
+
+      <div class="version">ADAM OS · Vault API v2</div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    // ── Config ─────────────────────────────────────
+    const API_BASE = `${window.location.protocol}//${window.location.hostname}:8080`;
+    const POLL_INTERVAL = 3000; // 3s
+
+    // ── Organ Positions (body map) ─────────────────
+    const POSITIONS = {
+      'adamos':         { x: 0,   y: 5.5, z: 0 },
+      'conciencia':     { x: 0,   y: 4.0, z: 0 },
+      'alma_sistema':   { x: 1.8, y: 3.5, z: 0.8 },
+      'memoria':        { x: -1.8,y: 3.5, z: -0.8 },
+      'pulso':          { x: -1.2,y: 2.5, z: -1.2 },
+      'estado_vivo':    { x: 1.2, y: 2.5, z: 1.2 },
+      'corazon':        { x: 0,   y: 1.5, z: 0 },
+      'ejecucion':      { x: -2.5,y: 1.5, z: 0.5 },
+      'propiopeccion':  { x: 2.5, y: 1.5, z: -0.5 },
+      'flujo':          { x: 0,   y: 0.5, z: 2.0 },
+      'eventos':        { x: 2.0, y: 0,   z: 1.5 },
+      'autonomico':     { x: -0.8,y: 0,   z: -1.5 },
+      'reflejos':       { x: 1.5, y: -1.0,z: -1.0 },
+      'inmune':         { x: -1.5,y: -1.0,z: 1.0 },
+      'salud':          { x: -2.5,y: -0.5,z: -0.5 },
+      'crecimiento':    { x: 0,   y: -2.0,z: 1.2 },
+      'suenos':         { x: 0,   y: -3.5,z: -0.5 },
+    };
+
+    // ── Connections (source → target) ──────────────
+    const DEFAULT_CONNECTIONS = [
+      ['conciencia', 'alma_sistema'],
+      ['conciencia', 'corazon'],
+      ['conciencia', 'ejecucion'],
+      ['conciencia', 'propiopeccion'],
+      ['conciencia', 'estado_vivo'],
+      ['alma_sistema', 'memoria'],
+      ['alma_sistema', 'autonomico'],
+      ['corazon', 'salud'],
+      ['corazon', 'autonomico'],
+      ['autonomico', 'inmune'],
+      ['autonomico', 'reflejos'],
+      ['propiopeccion', 'estado_vivo'],
+      ['propiopeccion', 'pulso'],
+      ['propiopeccion', 'flujo'],
+      ['eventos', 'flujo'],
+      ['eventos', 'suenos'],
+      ['crecimiento', 'alma_sistema'],
+      ['crecimiento', 'memoria'],
+      ['inmune', 'salud'],
+      ['salud', 'estado_vivo'],
+      ['estado_vivo', 'pulso'],
+      ['memoria', 'suenos'],
+      ['corazon', 'conciencia'],
+      ['alma_sistema', 'estado_vivo'],
+      ['autonomico', 'conciencia'],
+      ['reflejos', 'conciencia'],
+      ['suenos', 'adamos'],
+      ['conciencia', 'adamos'],
+    ];
+
+    // ── Color mapping ──────────────────────────────
+    const STATUS_COLORS = {
+      'beating': 0x22c55e,
+      'green':   0x22c55e,
+      'online':  0x22c55e,
+      'activo':  0x6366f1,
+      'idle':    0x6366f1,
+      'normal':  0x6366f1,
+      'warning': 0xf59e0b,
+      'critical': 0xef4444,
+      'default': 0x4a4a5a,
+    };
+
+    const STATUS_LABEL = {
+      'beating': '🟢',
+      'green': '🟢',
+      'online': '🟢',
+      'activo': '🔵',
+      'idle': '🔵',
+      'normal': '🔵',
+      'warning': '🟡',
+      'critical': '🔴',
+    };
+
+    // ── Scene Setup ────────────────────────────────
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x08080c);
+
+    // ★ Atmospheric fog for depth
+    scene.fog = new THREE.FogExp2(0x08080c, 0.015);
+
+    // Camera
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(8, 4, 10);
+    camera.lookAt(0, 0, 0);
+
+    // Renderers
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.2;
+    container.appendChild(renderer.domElement);
+
+    const labelRenderer = new CSS2DRenderer();
+    labelRenderer.setSize(container.clientWidth, container.clientHeight);
+    labelRenderer.domElement.style.position = 'absolute';
+    labelRenderer.domElement.style.top = '0';
+    labelRenderer.domElement.style.left = '0';
+    labelRenderer.domElement.style.pointerEvents = 'none';
+    container.appendChild(labelRenderer.domElement);
+
+    // ★ UnrealBloomPass post-processing
+    const composer = new EffectComposer(renderer);
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(container.clientWidth, container.clientHeight),
+      0.3,   // strength
+      0.5,   // radius
+      0.1    // threshold
+    );
+    composer.addPass(bloomPass);
+
+    const outputPass = new OutputPass();
+    composer.addPass(outputPass);
+
+    // Controls
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.minDistance = 4;
+    controls.maxDistance = 25;
+    controls.maxPolarAngle = Math.PI / 2;
+    controls.target.set(0, 0.5, 0);
+    controls.update();
+
+    // ★ Auto-rotation setup (activated after idle period)
+    controls.autoRotate = false;
+    controls.autoRotateSpeed = 1.0;
+    let lastInteractionTime = 0;
+    const AUTO_ROTATE_DELAY = 5000; // 5 seconds of inactivity
+
+    // ── Lighting ───────────────────────────────────
+    const ambient = new THREE.AmbientLight(0x404060, 0.5);
+    scene.add(ambient);
+
+    const mainLight = new THREE.DirectionalLight(0x8888ff, 1.5);
+    mainLight.position.set(5, 10, 7);
+    scene.add(mainLight);
+
+    const fillLight = new THREE.DirectionalLight(0xff8866, 0.6);
+    fillLight.position.set(-5, 0, -5);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0x4444ff, 0.3);
+    rimLight.position.set(0, -5, 0);
+    scene.add(rimLight);
+
+    // ★ Stars background (increased to 3000)
+    const starsGeo = new THREE.BufferGeometry();
+    const starCount = 3000;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount * 3; i++) {
+      starPos[i] = (Math.random() - 0.5) * 80;
+    }
+    starsGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0x6666aa,
+      size: 0.05,
+      transparent: true,
+      opacity: 0.6,
+    });
+    const stars = new THREE.Points(starsGeo, starMat);
+    scene.add(stars);
+
+    // ★ Ambient floating particles (Points system)
+    const AMBIENT_PARTICLE_COUNT = 500;
+    const ambientPositions = new Float32Array(AMBIENT_PARTICLE_COUNT * 3);
+    const ambientSizes = new Float32Array(AMBIENT_PARTICLE_COUNT);
+    const ambientPhases = new Float32Array(AMBIENT_PARTICLE_COUNT);
+    for (let i = 0; i < AMBIENT_PARTICLE_COUNT; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const r = Math.cbrt(Math.random()) * 6; // uniform distribution in sphere
+      ambientPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      ambientPositions[i * 3 + 1] = r * Math.cos(phi);
+      ambientPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      ambientSizes[i] = 0.02 + Math.random() * 0.02;
+      ambientPhases[i] = Math.random() * Math.PI * 2;
+    }
+    const ambientGeo = new THREE.BufferGeometry();
+    ambientGeo.setAttribute('position', new THREE.BufferAttribute(ambientPositions, 3));
+    ambientGeo.setAttribute('size', new THREE.BufferAttribute(ambientSizes, 1));
+    const ambientMat = new THREE.PointsMaterial({
+      color: 0x8888ff,
+      size: 0.03,
+      transparent: true,
+      opacity: 0.35,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    const ambientParticles = new THREE.Points(ambientGeo, ambientMat);
+    scene.add(ambientParticles);
+
+    // ── Data State ─────────────────────────────────
+    let organs = [];
+    let signals = [];
+    let nodeMeshes = {};
+    let nodeLabels = {};
+    let edgeLines = [];
+    let edgeGlowLines = [];
+    let flowParticles = [];
+    let edgeAnimTime = 0;
+
+    // ★ Node interaction state
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let hoveredMesh = null;
+    let pointerDownPos = { x: 0, y: 0 };
+
+    // ★ Camera animation state
+    const cameraAnim = {
+      active: false,
+      startPos: new THREE.Vector3(),
+      endPos: new THREE.Vector3(),
+      startTarget: new THREE.Vector3(),
+      endTarget: new THREE.Vector3(),
+      progress: 0,
+    };
+    const DEFAULT_CAMERA_POS = new THREE.Vector3(8, 4, 10);
+    const DEFAULT_TARGET = new THREE.Vector3(0, 0.5, 0);
+
+    // ── Helper: edge color based on organ health ───
+    function parseHealth(health) {
+      if (health === undefined || health === null) return 50;
+      if (typeof health === 'number') return health;
+      if (typeof health === 'string' && health.includes('/')) {
+        return parseInt(health.split('/')[0]) || 50;
+      }
+      return 50;
+    }
+
+    function getEdgeColor(srcOrgan, tgtOrgan) {
+      const srcHealth = srcOrgan ? parseHealth(srcOrgan.health) : 50;
+      const tgtHealth = tgtOrgan ? parseHealth(tgtOrgan.health) : 50;
+      // Both healthy (>=80) → bright blue
+      if (srcHealth >= 80 && tgtHealth >= 80) return 0x6666ff;
+      // Either critical (<50) → red-ish
+      if (srcHealth < 50 || tgtHealth < 50) return 0x884444;
+      // Default → blue-purple
+      return 0x4466aa;
+    }
+
+    // ── Build Graph ────────────────────────────────
+
+    function getColor(organ, health) {
+      if (!organ) return STATUS_COLORS.default;
+      const s = (organ.status || '').toLowerCase();
+      if (STATUS_COLORS[s] !== undefined) return STATUS_COLORS[s];
+      if (health) {
+        if (typeof health === 'string' && health.includes('/')) {
+          const h = parseInt(health.split('/')[0]);
+          if (h >= 80) return 0x22c55e;
+          if (h >= 50) return 0xf59e0b;
+          return 0xef4444;
+        }
+      }
+      return STATUS_COLORS.active;
+    }
+
+    function getSize(organ) {
+      const type = (organ.type || '').toLowerCase();
+      if (type === 'index') return 0.5;
+      if (type === 'dashboard') return 0.45;
+      return 0.4;
+    }
+
+    function buildGraph(data) {
+      // Clear old nodes
+      Object.values(nodeMeshes).forEach(m => scene.remove(m));
+      Object.values(nodeLabels).forEach(l => scene.remove(l));
+      edgeLines.forEach(e => scene.remove(e));
+      edgeGlowLines.forEach(g => scene.remove(g));
+      flowParticles.forEach(p => scene.remove(p));
+      nodeMeshes = {};
+      nodeLabels = {};
+      edgeLines = [];
+      edgeGlowLines = [];
+      flowParticles = [];
+
+      if (!data || !data.organs) return;
+
+      organs = data.organs;
+      signals = data.signals || [];
+
+      const organMap = {};
+      organs.forEach(o => {
+        const id = (o.id || '').toLowerCase();
+        organMap[id] = o;
+      });
+
+      // Create nodes
+      organs.forEach(organ => {
+        const id = (organ.id || '').toLowerCase();
+        const pos = POSITIONS[id] || { x: (Math.random() - 0.5) * 4, y: (Math.random() - 0.5) * 4, z: (Math.random() - 0.5) * 2 };
+
+        const color = getColor(organ, organ.health);
+        const size = getSize(organ);
+
+        // Sphere
+        const geo = new THREE.SphereGeometry(size, 24, 24);
+        const mat = new THREE.MeshPhysicalMaterial({
+          color: color,
+          emissive: color,
+          emissiveIntensity: 0.15,
+          metalness: 0.1,
+          roughness: 0.3,
+          clearcoat: 0.2,
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(pos.x, pos.y, pos.z);
+        mesh.userData = { id, organ, baseSize: size, baseColor: color, pulsePhase: Math.random() * Math.PI * 2 };
+        scene.add(mesh);
+        nodeMeshes[id] = mesh;
+
+        // Glow ring
+        const ringGeo = new THREE.RingGeometry(size * 0.8, size * 1.3, 32);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: color,
+          transparent: true,
+          opacity: 0.12,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.position.set(pos.x, pos.y, pos.z);
+        ring.lookAt(camera.position);
+        ring.userData.isRing = true;
+        scene.add(ring);
+        mesh.userData.ring = ring;
+
+        // Label
+        const nameClean = organ.name
+          .replace(/[💖🔄🦵🛡️⚡😴🌱🧠📡💭💓📋💀🌟🔐✂️]/g, '').trim()
+          .replace(/[─—]/g, '').trim();
+        const shortName = nameClean.split('—')[0]?.trim() || nameClean;
+
+        const labelDiv = document.createElement('div');
+        labelDiv.className = 'label-3d';
+        labelDiv.innerHTML = `
+          <div class="name">${shortName}</div>
+          <div class="sub">${STATUS_LABEL[organ.status?.toLowerCase()] || '○'} ${organ.status || ''}</div>
+        `;
+        const label = new CSS2DObject(labelDiv);
+        label.position.set(pos.x, pos.y - size - 0.45, pos.z);
+        scene.add(label);
+        nodeLabels[id] = label;
+      });
+
+      // Create edges (main connections)
+      const connections = DEFAULT_CONNECTIONS;
+      connections.forEach(([src, tgt]) => {
+        const srcPos = POSITIONS[src];
+        const tgtPos = POSITIONS[tgt];
+        if (!srcPos || !tgtPos) return;
+
+        const start = new THREE.Vector3(srcPos.x, srcPos.y, srcPos.z);
+        const end = new THREE.Vector3(tgtPos.x, tgtPos.y, tgtPos.z);
+
+        // Mid point for curve
+        const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+        const dist = start.distanceTo(end);
+        mid.y += dist * 0.15;
+        mid.x += (Math.random() - 0.5) * 0.3;
+        mid.z += (Math.random() - 0.5) * 0.3;
+
+        const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+        const points = curve.getPoints(40);
+
+        // Determine edge color based on health
+        const srcOrgan = organMap[src];
+        const tgtOrgan = organMap[tgt];
+        const edgeColor = getEdgeColor(srcOrgan, tgtOrgan);
+
+        // ★ Glow tube behind the main edge line (wider, more transparent)
+        const glowGeo = new THREE.TubeGeometry(curve, 24, 0.025, 6, false);
+        const glowMat = new THREE.MeshBasicMaterial({
+          color: edgeColor,
+          transparent: true,
+          opacity: 0.06,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        const glow = new THREE.Mesh(glowGeo, glowMat);
+        glow.userData = { src, tgt };
+        scene.add(glow);
+        edgeGlowLines.push(glow);
+
+        // Main edge line
+        const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
+        const lineMat = new THREE.LineBasicMaterial({
+          color: edgeColor,
+          transparent: true,
+          opacity: 0.25,
+        });
+        const line = new THREE.Line(lineGeo, lineMat);
+        line.userData = { src, tgt };
+        scene.add(line);
+        edgeLines.push(line);
+
+        // Flow particle along edge (brighter)
+        const particleGeo = new THREE.SphereGeometry(0.04, 6, 6);
+        const particleMat = new THREE.MeshBasicMaterial({
+          color: 0xaaaaff,
+          transparent: true,
+          opacity: 0.8,
+        });
+        const particle = new THREE.Mesh(particleGeo, particleMat);
+        particle.userData = {
+          curve,
+          t: Math.random(),
+          speed: 0.1 + Math.random() * 0.15,
+        };
+        scene.add(particle);
+        flowParticles.push(particle);
+      });
+
+      // Also add connections from signals data
+      signals.forEach(sig => {
+        if (!sig.flow || !sig.flow.includes('→')) return;
+        const parts = sig.flow.split('→');
+        const src = parts[0].trim().toLowerCase().replace(/[^a-z]/g, '');
+        const tgt = parts[1].trim().toLowerCase().replace(/[^a-z]/g, '');
+
+        if (src && tgt && POSITIONS[src] && POSITIONS[tgt]) {
+          // Check if already have this edge
+          const exists = connections.some(c => c[0] === src && c[1] === tgt);
+          if (!exists) {
+            const start = new THREE.Vector3(POSITIONS[src].x, POSITIONS[src].y, POSITIONS[src].z);
+            const end = new THREE.Vector3(POSITIONS[tgt].x, POSITIONS[tgt].y, POSITIONS[tgt].z);
+            const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+            const dist = start.distanceTo(end);
+            mid.y += dist * 0.1;
+            const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+            const points = curve.getPoints(40);
+
+            // Edge color from health
+            const srcOrgan = organMap[src];
+            const tgtOrgan = organMap[tgt];
+            const edgeColor = getEdgeColor(srcOrgan, tgtOrgan);
+
+            // Glow tube
+            const glowGeo = new THREE.TubeGeometry(curve, 20, 0.02, 6, false);
+            const glowMat = new THREE.MeshBasicMaterial({
+              color: edgeColor,
+              transparent: true,
+              opacity: 0.04,
+              depthWrite: false,
+              side: THREE.DoubleSide,
+            });
+            const glow = new THREE.Mesh(glowGeo, glowMat);
+            glow.userData = { src, tgt };
+            scene.add(glow);
+            edgeGlowLines.push(glow);
+
+            // Main line
+            const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
+            const lineMat = new THREE.LineBasicMaterial({
+              color: edgeColor,
+              transparent: true,
+              opacity: 0.15,
+            });
+            const line = new THREE.Line(lineGeo, lineMat);
+            line.userData = { src, tgt };
+            scene.add(line);
+            edgeLines.push(line);
+          }
+        }
+      });
+    }
+
+    // ── Update Node Colors & Edges ─────────────────
+
+    function updateGraph(data) {
+      if (!data || !data.organs) return;
+
+      const organMap = {};
+      data.organs.forEach(o => {
+        const id = (o.id || '').toLowerCase();
+        organMap[id] = o;
+      });
+
+      // Update nodes
+      Object.keys(POSITIONS).forEach(id => {
+        const organ = organMap[id];
+        const mesh = nodeMeshes[id];
+        if (!mesh) return;
+
+        const color = getColor(organ, organ?.health);
+        mesh.material.color.setHex(color);
+        mesh.material.emissive.setHex(color);
+
+        // Update ring
+        if (mesh.userData.ring) {
+          mesh.userData.ring.material.color.setHex(color);
+        }
+
+        // Update label
+        const label = nodeLabels[id];
+        if (label && organ) {
+          const sub = label.element.querySelector('.sub');
+          if (sub) {
+            sub.textContent = `${STATUS_LABEL[organ.status?.toLowerCase()] || '○'} ${organ.status || ''}`;
+          }
+        }
+      });
+
+      // ★ Update edge colors based on source/target health
+      edgeLines.forEach(line => {
+        const { src, tgt } = line.userData;
+        if (!src || !tgt) return;
+        const srcOrgan = organMap[src];
+        const tgtOrgan = organMap[tgt];
+        const color = getEdgeColor(srcOrgan, tgtOrgan);
+        line.material.color.setHex(color);
+      });
+
+      // ★ Update glow tube colors to match
+      edgeGlowLines.forEach(glow => {
+        const { src, tgt } = glow.userData;
+        if (!src || !tgt) return;
+        const srcOrgan = organMap[src];
+        const tgtOrgan = organMap[tgt];
+        const color = getEdgeColor(srcOrgan, tgtOrgan);
+        glow.material.color.setHex(color);
+      });
+
+      // Update panel
+      updatePanel(data);
+    }
+
+    // ── Panel Updates ──────────────────────────────
+
+    function updatePanel(data) {
+      const s = data.system || {};
+
+      // Timestamp
+      document.getElementById('panel-timestamp').textContent =
+        data.timestamp ? new Date(data.timestamp).toLocaleTimeString('es-CL', { timeZone: 'America/Santiago' }) + ' CLT' : '—';
+
+      // Pulso
+      const health = s.health || 0;
+      const healthEl = document.getElementById('stat-health');
+      healthEl.textContent = `${health}/100`;
+
+      const bar = document.getElementById('health-bar');
+      bar.style.width = `${health}%`;
+      bar.style.background = health >= 70 ? 'var(--green)' : health >= 40 ? 'var(--amber)' : 'var(--red)';
+
+      document.getElementById('stat-mode').textContent = s.mode || '—';
+      document.getElementById('stat-tasks').textContent = `${s.tasks_active || 0} activas`;
+
+      const threats = s.threats || {};
+      const threatsTotal = (threats.active || 0) + (threats.critical || 0);
+      const threatsEl = document.getElementById('stat-threats');
+      if (threatsTotal > 0) {
+        threatsEl.innerHTML = `<span class="dot red"></span>${threatsTotal}`;
+      } else {
+        threatsEl.innerHTML = `<span class="dot green"></span>0`;
+      }
+
+      // Pulso dot
+      const dot = document.getElementById('pulso-dot');
+      dot.className = `pulso-dot ${health >= 70 ? 'green' : health >= 40 ? 'amber' : 'red'}`;
+      document.getElementById('pulso-text').textContent =
+        health >= 70 ? 'Saludable' : health >= 40 ? 'Atención' : 'Crítico';
+
+      // Alertas
+      const alertContainer = document.getElementById('alert-container');
+      const alma = data.alma || {};
+      const critics = alma.criticas_pendientes || [];
+      if (critics.length > 0) {
+        alertContainer.innerHTML = critics.map(c =>
+          `<div class="alert-banner">⚠️ Rec ${c.id}: ${c.desc}</div>`
+        ).join('');
+      } else {
+        alertContainer.innerHTML = '';
+      }
+
+      // Procesos
+      const procs = data.processes || [];
+      const procList = document.getElementById('process-list');
+      procList.innerHTML = procs.slice(0, 8).map(p =>
+        `<div class="proc-item">
+          <span class="proc-name"><span class="dot green"></span>${p.name}</span>
+          <span class="proc-freq">${p.frequency || '—'}</span>
+        </div>`
+      ).join('');
+
+      // Factories
+      const factories = data.factories || {};
+      const factoryList = document.getElementById('factory-list');
+      factoryList.innerHTML = Object.entries(factories).map(([key, f]) => {
+        const name = key === 'adamgrafica' ? '🏛️ AdamGráfica' : '🏭 MIDI SOFT';
+        const agents = f.agents || '—';
+        return `<div class="status-row">
+          <span class="label">${name}</span>
+          <span class="value"><span class="factory-badge active">${agents} agentes</span></span>
+        </div>`;
+      }).join('');
+
+      // Events
+      const events = data.events || [];
+      const eventsFeed = document.getElementById('events-feed');
+      if (events.length > 0) {
+        eventsFeed.innerHTML = events.slice(0, 8).map(e =>
+          `<div class="event-item">${e}</div>`
+        ).join('');
+      } else {
+        const decisions = data.last_decisions || [];
+        if (decisions.length > 0) {
+          eventsFeed.innerHTML = decisions.slice(0, 5).map(d =>
+            `<div class="event-item">${d}</div>`
+          ).join('');
+        } else {
+          eventsFeed.innerHTML = `<span style="font-size:10px;color:var(--text-muted)">Sin eventos recientes</span>`;
+        }
+      }
+    }
+
+    // ── Node Interaction (Raycasting + Camera Zoom) ──
+
+    function getCanvasPointer(event) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function getNodeIntersects(event) {
+      getCanvasPointer(event);
+      raycaster.setFromCamera(pointer, camera);
+      const meshes = Object.values(nodeMeshes);
+      return raycaster.intersectObjects(meshes);
+    }
+
+    function animateCameraTo(targetPos, targetLookAt) {
+      cameraAnim.active = true;
+      cameraAnim.startPos.copy(camera.position);
+      cameraAnim.endPos.copy(targetPos);
+      cameraAnim.startTarget.copy(controls.target);
+      cameraAnim.endTarget.copy(targetLookAt);
+      cameraAnim.progress = 0;
+    }
+
+    function resetCameraView() {
+      animateCameraTo(DEFAULT_CAMERA_POS, DEFAULT_TARGET);
+    }
+
+    // ── Pointer Events ──────────────────────────────
+
+    function onPointerDown(event) {
+      pointerDownPos.x = event.clientX;
+      pointerDownPos.y = event.clientY;
+      lastInteractionTime = performance.now();
+      controls.autoRotate = false;
+    }
+
+    function onPointerUp(event) {
+      // Only trigger zoom if it's a click (not a drag)
+      const dx = event.clientX - pointerDownPos.x;
+      const dy = event.clientY - pointerDownPos.y;
+      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) return;
+
+      const intersects = getNodeIntersects(event);
+      if (intersects.length > 0) {
+        const hit = intersects[0].object;
+        const nodePos = hit.position.clone();
+
+        // Calculate camera target: move closer to node
+        const dir = new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
+        const camPos = nodePos.clone().add(dir.multiplyScalar(3));
+        animateCameraTo(camPos, nodePos);
+      }
+    }
+
+    function onPointerMove(event) {
+      lastInteractionTime = performance.now();
+
+      // Update cursor based on hover
+      const intersects = getNodeIntersects(event);
+      const canvas = renderer.domElement;
+      if (intersects.length > 0) {
+        canvas.style.cursor = 'pointer';
+        hoveredMesh = intersects[0].object;
+      } else {
+        canvas.style.cursor = 'grab';
+        hoveredMesh = null;
+      }
+    }
+
+    function onDblClick(event) {
+      resetCameraView();
+    }
+
+    function onKeyDown(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        resetCameraView();
+      }
+    }
+
+    // Register interaction listeners
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
+    renderer.domElement.addEventListener('dblclick', onDblClick);
+    window.addEventListener('keydown', onKeyDown);
+
+    // Track OrbitControls interaction for auto-rotate idle detection
+    controls.addEventListener('start', () => {
+      lastInteractionTime = performance.now();
+      controls.autoRotate = false;
+    });
+
+    // ── API Polling ────────────────────────────────
+
+    async function fetchState() {
+      try {
+        const res = await fetch(`${API_BASE}/api/state`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } catch (err) {
+        console.warn('API fetch failed:', err.message);
+        return null;
+      }
+    }
+
+    let dataCache = null;
+
+    async function poll() {
+      const data = await fetchState();
+      if (data) {
+        dataCache = data;
+        if (Object.keys(nodeMeshes).length === 0) {
+          buildGraph(data);
+        }
+        updateGraph(data);
+      }
+      setTimeout(poll, POLL_INTERVAL);
+    }
+
+    // ── Animation Loop ─────────────────────────────
+
+    function animate(time) {
+      requestAnimationFrame(animate);
+      edgeAnimTime = time / 1000;
+
+      // ★ Animate ambient particles (slow drift)
+      ambientParticles.rotation.y += 0.0003;
+      ambientParticles.rotation.x += 0.0001;
+
+      // Pulse nodes with emissive intensity oscillation
+      Object.values(nodeMeshes).forEach(mesh => {
+        const phase = mesh.userData.pulsePhase || 0;
+        const base = mesh.userData.baseSize || 0.4;
+        const pulse = Math.sin(time / 600 + phase) * 0.04;
+        const scale = base + pulse;
+        mesh.scale.setScalar(scale / base);
+
+        // ★ Emissive intensity pulses between 0.1 and 0.3
+        const emPulse = 0.2 + Math.sin(time / 600 + phase) * 0.1;
+        mesh.material.emissiveIntensity = Math.max(0.05, emPulse);
+      });
+
+      // ★ Animate edge opacity with heartbeat (oscillate 0.2–0.4)
+      const heartPhase = Math.sin(time / 800) * 0.5 + 0.5;
+      const edgeOpacity = 0.2 + heartPhase * 0.2;
+      edgeLines.forEach(line => {
+        line.material.opacity = edgeOpacity;
+      });
+
+      // Animate flow particles
+      flowParticles.forEach(p => {
+        const data = p.userData;
+        if (!data.curve) return;
+        data.t += data.speed * 0.01;
+        if (data.t > 1) data.t = 0;
+        const pt = data.curve.getPoint(data.t);
+        p.position.copy(pt);
+      });
+
+      // Rings face camera
+      Object.values(nodeMeshes).forEach(mesh => {
+        if (mesh.userData.ring) {
+          mesh.userData.ring.lookAt(camera.position);
+        }
+      });
+
+      // ★ Camera animation (smooth lerp to selected node)
+      if (cameraAnim.active) {
+        cameraAnim.progress += 0.02;
+        if (cameraAnim.progress >= 1) {
+          cameraAnim.progress = 1;
+          cameraAnim.active = false;
+        }
+        // Smoothstep interpolation
+        const t = cameraAnim.progress;
+        const smooth = t * t * (3 - 2 * t);
+
+        camera.position.lerpVectors(cameraAnim.startPos, cameraAnim.endPos, smooth);
+        controls.target.lerpVectors(cameraAnim.startTarget, cameraAnim.endTarget, smooth * 0.05);
+        controls.update();
+      }
+
+      // ★ Auto-rotation: enable after idle period
+      if (!controls.autoRotate && (time - lastInteractionTime > AUTO_ROTATE_DELAY)) {
+        controls.autoRotate = true;
+      }
+
+      controls.update();
+
+      // ★ Use composer instead of raw renderer for bloom
+      composer.render();
+      labelRenderer.render(scene, camera);
+    }
+
+    // ── Resize ──────────────────────────────────────
+
+    function onResize() {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      labelRenderer.setSize(w, h);
+      composer.setSize(w, h);
+    }
+
+    window.addEventListener('resize', onResize);
+
+    // ── Start ───────────────────────────────────────
+
+    // Initial build with empty data to show graph skeleton
+    buildGraph({
+      organs: Object.keys(POSITIONS).map(id => ({
+        id,
+        name: id.charAt(0).toUpperCase() + id.slice(1).replace('_', ' '),
+        status: 'idle',
+        type: 'organo',
+      })),
+    });
+
+    poll();
+    animate(0);
+
+    console.log('🧬 Proyecto ADN v3 — 3D Organism Dashboard (Bloom Enhanced)');
+    console.log(`📡 API: ${API_BASE}/api/state`);
+
+  </script>
+</body>
+</html>
